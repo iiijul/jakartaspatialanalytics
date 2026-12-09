@@ -1,3 +1,4 @@
+import html
 import json
 import math
 import urllib.parse
@@ -613,6 +614,11 @@ with tab_addr:
             else:
                 p = matched_feat["properties"]
                 rail_name, rail_dist, rail_coords = find_nearest_rail(lat_q, lon_q, rail_geojson)
+                safe_disp = html.escape(str(loc["display_name"]))
+                safe_query = html.escape(str(active_query))
+                safe_kota = html.escape(str(p["kota"]))
+                safe_cluster = html.escape(str(p["cluster_label"]))
+                safe_rail = html.escape(str(rail_name))
 
                 st.success(f"**Lokasi ditemukan:** {loc['display_name']}  \n**Wilayah:** {p['kota']} | **Grid H3:** `{p['h3_id']}` | **Klaster GeoAI:** {p['cluster_label']}")
 
@@ -645,7 +651,7 @@ with tab_addr:
                     <div class="status-card {tr_tier}">
                         <div class="status-label">Akses Mobilitas &amp; Transportasi Publik</div>
                         <div class="status-value-{tr_tier}">{tr_txt} ({tr_dist:.0f} m)</div>
-                        <div class="status-hint">Halte di zona: <b>{int(p['transit_count'])}</b> (ideal ML: {p['predicted_ideal_transit']}) | Rel terdekat: <b>{rail_name}</b> ({rail_dist/1000:.2f} km)</div>
+                        <div class="status-hint">Halte di zona: <b>{int(p['transit_count'])}</b> (ideal ML: {p['predicted_ideal_transit']}) | Rel terdekat: <b>{safe_rail}</b> ({rail_dist/1000:.2f} km)</div>
                     </div>
                     """,
                     unsafe_allow_html=True,
@@ -698,8 +704,8 @@ with tab_addr:
                     ).add_to(addr_map)
                     folium.Marker(
                         location=[lat_q, lon_q],
-                        tooltip=f"Alamat Dicari: {active_query}",
-                        popup=folium.Popup(f"<b>{loc['display_name']}</b><br>Elevasi: {p['elev_mean_m']} m | Prob. Banjir: {p['flood_prob_pct']}%", max_width=260),
+                        tooltip=f"Alamat Dicari: {safe_query}",
+                        popup=folium.Popup(f"<b>{safe_disp}</b><br>Elevasi: {p['elev_mean_m']} m | Prob. Banjir: {p['flood_prob_pct']}%", max_width=260),
                         icon=folium.Icon(color="red", icon="home"),
                     ).add_to(addr_map)
                     if rail_coords:
@@ -726,11 +732,11 @@ with tab_addr:
                         )
                     if tr_dist > 500:
                         notes.append(
-                            f"<strong>Akses Transportasi Publik Terbatas:</strong> Jarak ke halte terdekat sekitar {tr_dist:.0f} m (di luar radius jalan kaki ideal 500 m), dengan defisit prediksi ML sebesar {p['transit_deficit']:+.1f} halte. Pertimbangkan moda pengumpan (JakLingko/ojol) menuju <b>{rail_name}</b> ({rail_dist/1000:.2f} km)."
+                            f"<strong>Akses Transportasi Publik Terbatas:</strong> Jarak garis lurus ke halte terdekat sekitar {tr_dist:.0f} m (≈ {tr_dist*1.3:.0f} m jalan kaki aktual), dengan defisit prediksi ML sebesar {p['transit_deficit']:+.1f} halte. Pertimbangkan moda pengumpan (JakLingko/ojol) menuju <b>{safe_rail}</b> ({rail_dist/1000:.2f} km)."
                         )
                     else:
                         notes.append(
-                            f"<strong>Akses Transit Memadai:</strong> Halte terdekat berjarak ±{tr_dist:.0f} m ({int(p['transit_count'])} titik transit di zona ini), dan stasiun rel terdekat adalah <b>{rail_name}</b> ({rail_dist/1000:.2f} km)."
+                            f"<strong>Akses Transit Memadai:</strong> Halte terdekat berjarak ±{tr_dist:.0f} m ({int(p['transit_count'])} titik transit di zona ini), dan stasiun rel terdekat adalah <b>{safe_rail}</b> ({rail_dist/1000:.2f} km)."
                         )
                     if p["green_ratio"] < 2.0:
                         notes.append(
@@ -926,9 +932,24 @@ with tab_sim:
         coverage_gain = min(1.0, 0.55 + 0.15 * add_stops)
         newly_served = int(row_s["underserved_pop"] * coverage_gain) if row_s["underserved_pop"] > 0 else int(pop_cell * 0.25)
 
-        transit_relief = min(28.0, add_stops * 7.5)
-        green_relief = min(18.0, add_green * 1.4)
-        new_vuln = max(12.0, round(float(row_s["vulnerability_index"]) - transit_relief - green_relief, 1))
+        # Hitung ulang Indeks Kerentanan secara eksak terhadap distribusi persentil 875 heksagon DKI Jakarta
+        sim_dist_transit = max(120.0, float(row_s["dist_to_transit_m"]) / (1.0 + 0.75 * add_stops))
+        sim_green = min(100.0, float(row_s["green_ratio"]) + add_green)
+        pct_tr_new = float((df_h3["dist_to_transit_m"] <= sim_dist_transit).mean())
+        pct_rail = float((df_h3["dist_to_rail_m"] <= float(row_s["dist_to_rail_m"])).mean())
+        pct_poi = float((df_h3["poi_count"] <= float(row_s["poi_count"])).mean())
+        pct_nbr_poi = float((df_h3["nbr_poi_avg"] <= float(row_s["nbr_poi_avg"])).mean())
+        pct_gr_new = float((df_h3["green_ratio"] <= sim_green).mean())
+        pct_nbr_gr = float((df_h3["nbr_green_avg"] <= float(row_s["nbr_green_avg"])).mean())
+        pct_water = float((df_h3["dist_to_water_m"] <= float(row_s["dist_to_water_m"])).mean())
+
+        raw_new = (
+            0.35 * (0.65 * pct_tr_new + 0.35 * pct_rail)
+            + 0.20 * (0.60 * pct_poi + 0.40 * pct_nbr_poi)
+            + 0.25 * (1.0 - (0.65 * pct_gr_new + 0.35 * pct_nbr_gr))
+            + 0.20 * (1.0 - pct_water)
+        )
+        new_vuln = round(min(100.0, max(0.0, raw_new * 100.0)), 1)
         delta_vuln = round(new_vuln - float(row_s["vulnerability_index"]), 1)
 
         tier = "low" if new_vuln < 45 else ("warn" if new_vuln < 65 else "high")
@@ -1136,12 +1157,12 @@ with tab_method:
             <div class="stack-card">
                 <div class="stack-cat">Topografi &amp; Riwayat Banjir</div>
                 <div class="stack-name">Copernicus DEM 30m + PetaBencana.id</div>
-                <div class="stack-desc">Elevasi &amp; lereng 30m digabung dengan {stats.get('total_flood_reports', 0):,} titik laporan banjir riil Jakarta (2023–2026).</div>
+                <div class="stack-desc">Elevasi &amp; lereng 30m + {stats.get('total_flood_reports', 0):,} hari-heksagon banjir unik (dideduplikasi spasial-temporal untuk mencegah bias pelaporan).</div>
             </div>
             <div class="stack-card">
-                <div class="stack-cat">Dual Spatial ML</div>
+                <div class="stack-cat">Dual Spatial ML &amp; Transparansi</div>
                 <div class="stack-name">{flood_bench['best_model']} &amp; {transit_bench['best_model']}</div>
-                <div class="stack-desc">5-Fold Spatial Block CV untuk prediksi probabilitas banjir (ROC-AUC {stats.get('best_flood_roc_auc', 0):.3f}) &amp; defisit halte.</div>
+                <div class="stack-desc">Model banjir memakai fitur fisik murni (ROC-AUC {stats.get('best_flood_roc_auc', 0):.3f}); jarak transit memakai Euclidean 500m (≈650m jalan kaki aktual).</div>
             </div>
         </div>
         """,

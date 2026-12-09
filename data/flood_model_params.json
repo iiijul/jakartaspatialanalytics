@@ -1,0 +1,36 @@
+{
+  "model": "Logistic Regression (Physical-Hydrological Features)",
+  "features": [
+    "elev_mean_m",
+    "elev_min_m",
+    "slope_mean_deg",
+    "dist_to_water_m",
+    "green_ratio",
+    "nbr_green_avg"
+  ],
+  "scaler_mean": [
+    18.27904,
+    11.185886,
+    1.952411,
+    337.404,
+    3.852549,
+    3.792903
+  ],
+  "scaler_scale": [
+    16.939613,
+    14.943815,
+    0.677595,
+    309.180924,
+    10.28099,
+    6.069201
+  ],
+  "coef": [
+    0.061404,
+    -0.509548,
+    0.320829,
+    -0.084187,
+    -0.150699,
+    -0.010613
+  ],
+  "intercept": 0.060379
+}

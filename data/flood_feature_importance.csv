@@ -1,9 +1,7 @@
 feature,importance,std
-poi_count,0.0897,0.0155
-population,0.0335,0.0086
-elev_min_m,0.0178,0.0052
-slope_mean_deg,0.0126,0.004
-elev_mean_m,0.0104,0.0039
-dist_to_water_m,0.0046,0.0035
-nbr_green_avg,0.0026,0.0013
-green_ratio,0.0001,0.0006
+elev_mean_m,0.0965,0.0124
+elev_min_m,0.0736,0.0091
+slope_mean_deg,0.0633,0.006
+green_ratio,0.0446,0.0041
+nbr_green_avg,0.042,0.0033
+dist_to_water_m,0.0376,0.0023

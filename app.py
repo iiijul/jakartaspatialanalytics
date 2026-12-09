@@ -933,15 +933,17 @@ with tab_sim:
         newly_served = int(row_s["underserved_pop"] * coverage_gain) if row_s["underserved_pop"] > 0 else int(pop_cell * 0.25)
 
         # Hitung ulang Indeks Kerentanan secara eksak terhadap distribusi persentil 875 heksagon DKI Jakarta
-        sim_dist_transit = max(120.0, float(row_s["dist_to_transit_m"]) / (1.0 + 0.75 * add_stops))
-        sim_green = min(100.0, float(row_s["green_ratio"]) + add_green)
+        h3_match = df_h3[df_h3["h3_id"] == row_s["h3_id"]]
+        h3_r = h3_match.iloc[0] if len(h3_match) else row_s
+        sim_dist_transit = max(120.0, float(h3_r.get("dist_to_transit_m", 500.0)) / (1.0 + 0.75 * add_stops))
+        sim_green = min(100.0, float(h3_r.get("green_ratio", 0.0)) + add_green)
         pct_tr_new = float((df_h3["dist_to_transit_m"] <= sim_dist_transit).mean())
-        pct_rail = float((df_h3["dist_to_rail_m"] <= float(row_s["dist_to_rail_m"])).mean())
-        pct_poi = float((df_h3["poi_count"] <= float(row_s["poi_count"])).mean())
-        pct_nbr_poi = float((df_h3["nbr_poi_avg"] <= float(row_s["nbr_poi_avg"])).mean())
+        pct_rail = float((df_h3["dist_to_rail_m"] <= float(h3_r.get("dist_to_rail_m", df_h3["dist_to_rail_m"].median()))).mean())
+        pct_poi = float((df_h3["poi_count"] <= float(h3_r.get("poi_count", df_h3["poi_count"].median()))).mean())
+        pct_nbr_poi = float((df_h3["nbr_poi_avg"] <= float(h3_r.get("nbr_poi_avg", df_h3["nbr_poi_avg"].median()))).mean()) if "nbr_poi_avg" in df_h3.columns else pct_poi
         pct_gr_new = float((df_h3["green_ratio"] <= sim_green).mean())
-        pct_nbr_gr = float((df_h3["nbr_green_avg"] <= float(row_s["nbr_green_avg"])).mean())
-        pct_water = float((df_h3["dist_to_water_m"] <= float(row_s["dist_to_water_m"])).mean())
+        pct_nbr_gr = float((df_h3["nbr_green_avg"] <= float(h3_r.get("nbr_green_avg", df_h3["nbr_green_avg"].median()))).mean()) if "nbr_green_avg" in df_h3.columns else pct_gr_new
+        pct_water = float((df_h3["dist_to_water_m"] <= float(h3_r.get("dist_to_water_m", df_h3["dist_to_water_m"].median()))).mean())
 
         raw_new = (
             0.35 * (0.65 * pct_tr_new + 0.35 * pct_rail)

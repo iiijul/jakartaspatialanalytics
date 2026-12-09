@@ -1,16 +1,34 @@
-# Jakarta Spatial Analytics — Mobilitas & Ketahanan Hujan (GeoAI + H3)
+# Jakarta Spatial Analytics — Mobilitas, Populasi, & Risiko Banjir (GeoAI + Uber H3)
 
-Dashboard analitik spasial interaktif untuk memetakan **Transit Desert** (kesenjangan akses transportasi publik) sekaligus **kerentanan musim hujan** (defisit Ruang Terbuka Hijau & kedekatan badan air) di 5 Kota Administrasi DKI Jakarta daratan.
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://jakartaspatialanalytics-jul.streamlit.app/)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/iiijul/jakartaspatialanalytics/blob/main/jakarta_spatial_analytics.ipynb)
 
-## Fitur Utama
-- **Spatial Indexing Uber H3 (Resolusi 8):** 875 sel heksagon seragam (~0,74 km²/sel).
-- **Data Publik OpenStreetMap:** Halte bus/TransJakarta, stasiun rel KRL/MRT/LRT, POI fasilitas harian, poligon RTH, serta sungai/kanal/waduk.
-- **Statistik Spasial & GeoAI:** Uji autokorelasi spasial (*Global Moran's I*), *Spatial Clustering* (K-Means + *spatial lag*), dan Indeks Kerentanan Mobilitas–Hujan (0–100).
-- **Dashboard Interaktif Streamlit:** Filter per kota & klaster, peta multi-mode `streamlit-folium`, grafik Plotly, dan tabel Top 10 Zona Prioritas.
+- **Live Demo (Streamlit):** https://jakartaspatialanalytics-jul.streamlit.app/
+- **Repository GitHub:** https://github.com/iiijul/jakartaspatialanalytics
+- **Notebook Google Colab:** [jakarta_spatial_analytics.ipynb](https://colab.research.google.com/github/iiijul/jakartaspatialanalytics/blob/main/jakarta_spatial_analytics.ipynb)
+- **Dokumentasi Proyek (PDF):** [Dokumentasi_Proyek_Jakarta_Spatial_Analytics.pdf](Dokumentasi_Proyek_Jakarta_Spatial_Analytics.pdf)
 
-## Menjalankan Lokal / Deploy ke Streamlit Community Cloud
+---
+
+## Tentang Proyek
+Dashboard analitik spasial interaktif untuk memetakan akses transportasi publik, kepadatan penduduk, topografi tanah, dan risiko banjir di 5 Kota Administrasi DKI Jakarta daratan (**652,9 km²**, **875 sel Uber H3 Resolusi 8**).
+
+### Fitur Utama
+- **Cek Kondisi Alamat (Halaman Utama):** Ketik alamat/kawasan di Jakarta untuk melihat elevasi tanah (DEM 30m), probabilitas & riwayat banjir, jarak halte & stasiun rel terdekat, proporsi RTH, serta rekomendasi lokasi.
+- **Peta Interaktif 6 Lapisan (Default OpenStreetMap):** Probabilitas Banjir ML, Elevasi DEM 30m, Klaster GeoAI, Defisit Halte ML, Kepadatan Populasi Kontur H3, dan Indeks Kerentanan.
+- **Simulator Halte Baru (What-If):** Simulasi penambahan halte/rute pengumpan dan RTH pada 15 zona prioritas dengan perhitungan ulang persentil eksak.
+- **Dual Supervised Spatial ML (5-Fold Spatial Block CV):** Benchmark 4 model Regresi Defisit Transit dan 4 model Klasifikasi Risiko Banjir berbasis fitur fisik-hidrologis murni.
+
+---
+
+## Sumber Data Terbuka
+- **OpenStreetMap & Nominatim** (© OpenStreetMap contributors, ODbL)
+- **Kontur Population H3 2023** (CC BY 4.0)
+- **Copernicus DEM GLO-30m** (Copernicus Programme / AWS Open Data)
+- **PetaBencana.id** (Arsip laporan banjir DKI Jakarta 2023–2026)
+
+## Menjalankan Lokal
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
 ```
-Atau langsung deploy dari GitHub melalui [share.streamlit.io](https://share.streamlit.io) dengan menunjuk file utama `app.py`.

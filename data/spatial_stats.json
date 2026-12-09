@@ -1,0 +1,16 @@
+{
+  "total_hexagons": 875,
+  "h3_resolution": 8,
+  "moran_transit_I": 0.6871,
+  "moran_transit_p": 0.001,
+  "moran_green_I": 0.3723,
+  "moran_green_p": 0.001,
+  "kmeans_k": 4,
+  "silhouette_score": 0.1712,
+  "silhouette_all_k": {
+    "3": 0.2568,
+    "4": 0.1712,
+    "5": 0.1774,
+    "6": 0.1776
+  }
+}

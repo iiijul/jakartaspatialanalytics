@@ -1,0 +1,5 @@
+cluster_label,jumlah_sel,avg_transit,avg_dist_transit_m,avg_dist_rail_m,avg_poi,avg_green_pct,avg_dist_water_m,avg_vuln_index
+Transit Desert & Rentan Hujan,224,0.27,944.37,3651.88,5.04,0.8,416.35,68.46
+Permukiman Padat Minim RTH,321,6.47,258.93,2153.59,9.95,0.92,388.71,54.36
+Pusat Transit & Aktivitas Padat,205,10.88,159.18,740.89,18.51,2.47,226.47,48.7
+Zona Terlayani & Relatif Hijau,125,3.5,488.42,2308.5,4.56,19.14,246.12,38.92

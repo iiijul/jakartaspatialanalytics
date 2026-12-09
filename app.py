@@ -1191,3 +1191,20 @@ with tab_method:
             mime="application/pdf",
             key="dl_pdf_method",
         )
+
+    st.divider()
+    st.subheader("Atribusi Sumber Data")
+    st.markdown(
+        """
+        <div class="insight-card">
+            <ul>
+                <li><strong>OpenStreetMap &amp; Nominatim:</strong> Data transportasi publik, fasilitas harian, RTH, badan air, <em>basemap</em>, serta layanan <em>geocoding</em> alamat bersumber dari &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</a> (lisensi ODbL).</li>
+                <li><strong>Kontur Population (2023):</strong> Data kepadatan penduduk grid H3 bersumber dari <a href="https://www.kontur.io/portfolio/population-dataset/" target="_blank">Kontur Population Dataset</a> melalui Humanitarian Data Exchange (lisensi CC BY 4.0).</li>
+                <li><strong>Copernicus DEM GLO-30m:</strong> Data elevasi tanah 30 meter bersumber dari <a href="https://registry.opendata.aws/copernicus-dem/" target="_blank">Copernicus Programme / AWS Open Data</a> (&copy; DLR e.V. 2010–2014 &amp; &copy; Airbus Defence and Space GmbH 2014–2018).</li>
+                <li><strong>PetaBencana.id:</strong> Data arsip laporan banjir DKI Jakarta (2023–2026) bersumber dari <a href="https://petabencana.id/" target="_blank">Yayasan Peta Bencana (PetaBencana.id)</a> bekerja sama dengan BNPB dan BPBD DKI Jakarta.</li>
+                <li><strong>Uber H3:</strong> Sistem indeks spasial heksagon menggunakan pustaka sumber terbuka <a href="https://h3geo.org/" target="_blank">Uber H3</a> (Apache 2.0).</li>
+            </ul>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )

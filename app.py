@@ -1,4 +1,7 @@
 import json
+import math
+import urllib.parse
+import urllib.request
 from pathlib import Path
 import pandas as pd
 import plotly.express as px
@@ -9,7 +12,7 @@ import streamlit as st
 from streamlit_folium import st_folium
 
 st.set_page_config(
-    page_title="Jakarta Spatial Analytics — Mobilitas, Populasi & Risiko Banjir",
+    page_title="Jakarta Spatial Analytics — Cek Alamat, Mobilitas & Risiko Banjir",
     page_icon=":material/map:",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -206,6 +209,9 @@ def inject_css(t: dict):
             border-color: {t['border']} !important;
             border-radius: 10px !important;
         }}
+        [data-baseweb="input"] input {{
+            color: {t['text']} !important;
+        }}
         [data-baseweb="popover"], [data-baseweb="menu"], ul[role="listbox"] {{
             background-color: {t['surface']} !important;
             border: 1px solid {t['border']} !important;
@@ -233,6 +239,14 @@ def inject_css(t: dict):
             border-color: {t['accent']} !important;
             background-color: {t['accent_bg']} !important;
         }}
+        button[kind="primary"] {{
+            background-color: {t['accent']} !important;
+            border-color: {t['accent']} !important;
+            color: #FFFFFF !important;
+        }}
+        button[kind="primary"] p {{
+            color: #FFFFFF !important;
+        }}
 
         .insight-card {{
             background-color: {t['surface']};
@@ -251,20 +265,21 @@ def inject_css(t: dict):
         .status-card {{
             border-radius: 14px;
             padding: 16px 20px;
-            min-height: 104px;
+            min-height: 112px;
             display: flex;
             flex-direction: column;
             justify-content: center;
             box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+            margin-bottom: 10px;
         }}
         .status-card.low {{ background-color: {t['low_bg']}; border: 1px solid {t['low']}; }}
         .status-card.warn {{ background-color: {t['warn_bg']}; border: 1px solid {t['warn']}; }}
         .status-card.high {{ background-color: {t['high_bg']}; border: 1px solid {t['high']}; }}
-        .status-label {{ font-size: 0.84rem; font-weight: 600; color: {t['muted']} !important; margin-bottom: 4px; }}
-        .status-value-low {{ font-size: 1.4rem; font-weight: 800; color: {t['low']} !important; }}
-        .status-value-warn {{ font-size: 1.4rem; font-weight: 800; color: {t['warn']} !important; }}
-        .status-value-high {{ font-size: 1.4rem; font-weight: 800; color: {t['high']} !important; }}
-        .status-hint {{ font-size: 0.78rem; color: {t['muted']} !important; margin-top: 4px; }}
+        .status-label {{ font-size: 0.83rem; font-weight: 600; color: {t['muted']} !important; margin-bottom: 4px; }}
+        .status-value-low {{ font-size: 1.35rem; font-weight: 800; color: {t['low']} !important; }}
+        .status-value-warn {{ font-size: 1.35rem; font-weight: 800; color: {t['warn']} !important; }}
+        .status-value-high {{ font-size: 1.35rem; font-weight: 800; color: {t['high']} !important; }}
+        .status-hint {{ font-size: 0.78rem; color: {t['muted']} !important; margin-top: 4px; line-height: 1.4; }}
 
         .stack-grid {{
             display: grid;
@@ -322,6 +337,93 @@ def style_plotly(fig, t: dict, height: int = 400):
     return fig
 
 
+# --- SPATIAL HELPERS (pure Python, zero heavy geo dependencies) ---
+def haversine_m(lat1, lon1, lat2, lon2):
+    r = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+
+def point_in_ring(lon, lat, ring):
+    inside = False
+    n = len(ring)
+    j = n - 1
+    for i in range(n):
+        xi, yi = ring[i][0], ring[i][1]
+        xj, yj = ring[j][0], ring[j][1]
+        if ((yi > lat) != (yj > lat)) and (lon < (xj - xi) * (lat - yi) / ((yj - yi) or 1e-12) + xi):
+            inside = not inside
+        j = i
+    return inside
+
+
+def find_h3_for_point(lat, lon, geojson_data):
+    # 1. Exact point-in-polygon check
+    for feat in geojson_data["features"]:
+        geom = feat["geometry"]
+        if geom["type"] == "Polygon":
+            if point_in_ring(lon, lat, geom["coordinates"][0]):
+                return feat, 0.0
+        elif geom["type"] == "MultiPolygon":
+            for poly in geom["coordinates"]:
+                if point_in_ring(lon, lat, poly[0]):
+                    return feat, 0.0
+    # 2. Fallback to nearest hexagon centroid (within 1.5 km for coastal/border points)
+    best_feat, best_d = None, float("inf")
+    for feat in geojson_data["features"]:
+        p = feat["properties"]
+        d = haversine_m(lat, lon, p["lat"], p["lon"])
+        if d < best_d:
+            best_d = d
+            best_feat = feat
+    if best_d <= 1500.0:
+        return best_feat, best_d
+    return None, best_d
+
+
+def find_nearest_rail(lat, lon, rail_data):
+    best_name, best_d, best_coords = "Stasiun Rel", float("inf"), None
+    for feat in rail_data["features"]:
+        rlon, rlat = feat["geometry"]["coordinates"]
+        d = haversine_m(lat, lon, rlat, rlon)
+        if d < best_d:
+            best_d = d
+            best_name = feat["properties"].get("name") or "Stasiun Rel"
+            best_coords = (rlat, rlon)
+    return best_name, best_d, best_coords
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def geocode_jakarta(address_query: str):
+    q = address_query.strip()
+    if "jakarta" not in q.lower():
+        q_search = f"{q}, Jakarta, Indonesia"
+    else:
+        q_search = f"{q}, Indonesia"
+    params = urllib.parse.urlencode({
+        "q": q_search,
+        "format": "json",
+        "limit": 5,
+        "countrycodes": "id",
+        "addressdetails": 1,
+    })
+    url = f"https://nominatim.openstreetmap.org/search?{params}"
+    req = urllib.request.Request(url, headers={"User-Agent": "JakartaSpatialAnalytics/1.0 (streamlit)"})
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    results = []
+    for item in data:
+        results.append({
+            "display_name": item.get("display_name", q),
+            "lat": float(item["lat"]),
+            "lon": float(item["lon"]),
+        })
+    return results
+
+
 @st.cache_data
 def load_data():
     with open(DATA_DIR / "jakarta_h3_results.geojson", "r", encoding="utf-8") as f:
@@ -371,7 +473,7 @@ with st.sidebar:
     )
 
     st.divider()
-    st.markdown("### Kontrol Peta")
+    st.markdown("### Kontrol Peta Utama")
     map_mode = st.radio(
         "Mode Pewarnaan H3",
         [
@@ -408,14 +510,14 @@ st.markdown(
         </div>
         <div>
             <h1 class="hero-title">Jakarta Spatial Analytics &amp; GeoAI</h1>
-            <p class="hero-sub">Mobilitas (OSM), Populasi (Kontur H3), Topografi (Copernicus DEM 30m), &amp; Risiko Banjir (PetaBencana.id) — 5-Fold Spatial ML</p>
+            <p class="hero-sub">Cek Kondisi Alamat, Mobilitas (OSM), Populasi (Kontur H3), Topografi (Copernicus DEM 30m), &amp; Risiko Banjir (PetaBencana.id)</p>
         </div>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-# Filter data
+# Filter data untuk tab peta & analitik
 filtered_df = df_h3[
     df_h3["kota"].isin(selected_kota)
     & df_h3["cluster_label"].isin(selected_clusters)
@@ -428,33 +530,239 @@ filtered_geojson = {
     "features": [f for f in h3_geojson["features"] if f["properties"]["h3_id"] in filtered_ids],
 }
 
-# --- KPI ROW ---
-k1, k2, k3, k4, k5 = st.columns(5)
-k1.metric("Penduduk Terfilter", f"{int(filtered_df['population'].sum()):,}")
-k2.metric("Warga >500m dari Halte", f"{int(filtered_df['underserved_pop'].sum()):,}")
-k3.metric(
-    "Rata-rata Elevasi (DEM)",
-    f"{filtered_df['elev_mean_m'].mean():.1f} m" if len(filtered_df) else "-",
-)
-k4.metric(
-    "Laporan Banjir (2023–26)",
-    f"{int(filtered_df['flood_reports_count'].sum()):,}",
-)
-k5.metric(
-    "Halte di Risiko Banjir ≥60%",
-    f"{int(filtered_df[filtered_df['flood_prob_pct'] >= 60]['transit_count'].sum()):,}",
-)
-
-# --- TABS ---
-tab_map, tab_sim, tab_ml, tab_chart, tab_method = st.tabs([
-    "Peta Interaktif",
+# --- TABS (Cek Kondisi Alamat sebagai Halaman Pertama!) ---
+tab_addr, tab_map, tab_sim, tab_ml, tab_chart, tab_method = st.tabs([
+    "Cek Kondisi Alamat",
+    "Peta Interaktif DKI",
     "Simulator Halte Baru (What-If)",
     "Model ML & Benchmark",
     "Grafik & Top 10 Prioritas",
     "Metodologi & Stack",
 ])
 
+# ==============================================================================
+# TAB 1 (HALAMAN PERTAMA): CEK KONDISI ALAMAT DI JAKARTA
+# ==============================================================================
+with tab_addr:
+    st.subheader("Cek Kondisi Alamat Kamu di Jakarta")
+    st.caption(
+        "Masukkan nama jalan, kelurahan, kampus, kantor, atau kawasan di DKI Jakarta untuk melihat "
+        "profil risiko banjir, elevasi tanah, akses transportasi publik, dan Ruang Terbuka Hijau di sekitar lokasi tersebut."
+    )
+
+    if "addr_query" not in st.session_state:
+        st.session_state["addr_query"] = "Kelapa Gading, Jakarta Utara"
+
+    # Quick preset buttons
+    presets = [
+        "Kelapa Gading, Jakarta Utara",
+        "Jl. Jenderal Sudirman, Jakarta Pusat",
+        "Cengkareng, Jakarta Barat",
+        "Kemang, Jakarta Selatan",
+        "Cakung, Jakarta Timur",
+    ]
+    p_cols = st.columns(len(presets))
+    for idx, p_txt in enumerate(presets):
+        if p_cols[idx].button(p_txt.split(",")[0], key=f"preset_{idx}", use_container_width=True):
+            st.session_state["addr_query"] = p_txt
+
+    with st.form("addr_form", clear_on_submit=False):
+        in_col, btn_col = st.columns([4, 1])
+        addr_input = in_col.text_input(
+            "Alamat atau Nama Kawasan di Jakarta",
+            value=st.session_state["addr_query"],
+            placeholder="Contoh: Jl. Tebet Raya, Jakarta Selatan / Cengkareng / Monas",
+            label_visibility="collapsed",
+        )
+        submitted = btn_col.form_submit_button("Cek Lokasi", type="primary", use_container_width=True)
+        if submitted and addr_input.strip():
+            st.session_state["addr_query"] = addr_input.strip()
+
+    active_query = st.session_state["addr_query"]
+    if active_query:
+        try:
+            with st.spinner(f"Mencari koordinat '{active_query}' di OpenStreetMap..."):
+                geo_results = geocode_jakarta(active_query)
+        except Exception as e:
+            geo_results = []
+            st.error(f"Gagal menghubungi layanan geocoding OpenStreetMap Nominatim: {e}")
+
+        if not geo_results:
+            st.warning(
+                f"Alamat **'{active_query}'** tidak ditemukan. Coba tulis nama jalan/kelurahan/kecamatan yang lebih umum (mis. *'Tebet, Jakarta Selatan'*)."
+            )
+        else:
+            if len(geo_results) > 1:
+                chosen_idx = st.selectbox(
+                    "Beberapa lokasi cocok — pilih alamat yang paling sesuai:",
+                    range(len(geo_results)),
+                    format_func=lambda i: geo_results[i]["display_name"],
+                )
+            else:
+                chosen_idx = 0
+
+            loc = geo_results[chosen_idx]
+            lat_q, lon_q = loc["lat"], loc["lon"]
+            matched_feat, snap_dist = find_h3_for_point(lat_q, lon_q, h3_geojson)
+
+            if matched_feat is None:
+                st.warning(
+                    f"Lokasi **{loc['display_name']}** berada di luar cakupan daratan 5 Kota Administrasi DKI Jakarta "
+                    f"(jarak {snap_dist/1000:.1f} km dari batas grid). Silakan masukkan alamat di wilayah DKI Jakarta."
+                )
+            else:
+                p = matched_feat["properties"]
+                rail_name, rail_dist, rail_coords = find_nearest_rail(lat_q, lon_q, rail_geojson)
+
+                st.success(f"**Lokasi ditemukan:** {loc['display_name']}  \n**Wilayah:** {p['kota']} | **Grid H3:** `{p['h3_id']}` | **Klaster GeoAI:** {p['cluster_label']}")
+
+                # --- 3 STATUS CARDS (Banjir, Mobilitas, Lingkungan) ---
+                fl_prob = float(p["flood_prob_pct"])
+                fl_tier = "high" if fl_prob >= 60 else ("warn" if fl_prob >= 40 else "low")
+                fl_txt = "Risiko Banjir Tinggi" if fl_tier == "high" else ("Risiko Banjir Sedang" if fl_tier == "warn" else "Risiko Banjir Rendah")
+
+                tr_dist = float(p["dist_to_transit_m"])
+                tr_tier = "low" if tr_dist <= 350 else ("warn" if tr_dist <= 600 else "high")
+                tr_txt = "Akses Transit Baik" if tr_tier == "low" else ("Akses Transit Sedang" if tr_tier == "warn" else "Transit Desert (Jauh)")
+
+                vu_score = float(p["vulnerability_index"])
+                vu_tier = "high" if vu_score >= 65 else ("warn" if vu_score >= 45 else "low")
+                vu_txt = "Kerentanan Tinggi" if vu_tier == "high" else ("Kerentanan Sedang" if vu_tier == "warn" else "Relatif Tangguh")
+
+                sc1, sc2, sc3 = st.columns(3)
+                sc1.markdown(
+                    f"""
+                    <div class="status-card {fl_tier}">
+                        <div class="status-label">Risiko Banjir (Prediksi ML &amp; DEM 30m)</div>
+                        <div class="status-value-{fl_tier}">{fl_txt} ({fl_prob:.1f}%)</div>
+                        <div class="status-hint">Elevasi tanah: <b>{p['elev_mean_m']} m dpl</b> (min {p['elev_min_m']} m) | Riwayat PetaBencana: <b>{int(p['flood_reports_count'])} laporan</b></div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                sc2.markdown(
+                    f"""
+                    <div class="status-card {tr_tier}">
+                        <div class="status-label">Akses Mobilitas &amp; Transportasi Publik</div>
+                        <div class="status-value-{tr_tier}">{tr_txt} ({tr_dist:.0f} m)</div>
+                        <div class="status-hint">Halte di zona: <b>{int(p['transit_count'])}</b> (ideal ML: {p['predicted_ideal_transit']}) | Rel terdekat: <b>{rail_name}</b> ({rail_dist/1000:.2f} km)</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                sc3.markdown(
+                    f"""
+                    <div class="status-card {vu_tier}">
+                        <div class="status-label">Ketahanan Lingkungan &amp; Kerentanan</div>
+                        <div class="status-value-{vu_tier}">{vu_txt} ({vu_score:.1f}/100)</div>
+                        <div class="status-hint">Ruang Terbuka Hijau: <b>{p['green_ratio']}%</b> | Jarak sungai/kanal: <b>{p['dist_to_water_m']:.0f} m</b></div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+                # --- KPI METRICS VS RATA-RATA JAKARTA ---
+                avg_pop = df_h3["population"].mean()
+                avg_elev = df_h3["elev_mean_m"].mean()
+                avg_rth = df_h3["green_ratio"].mean()
+                avg_poi = df_h3["poi_count"].mean()
+
+                km1, km2, km3, km4 = st.columns(4)
+                km1.metric("Penduduk di Zona (~0,74 km²)", f"{int(p['population']):,} jiwa", delta=f"{int(p['population'] - avg_pop):+,} vs rata-rata JKT")
+                km2.metric("Elevasi & Lereng (DEM 30m)", f"{p['elev_mean_m']} m | {p['slope_mean_deg']}°", delta=f"{p['elev_mean_m'] - avg_elev:+.1f} m vs rata-rata JKT")
+                km3.metric("Ruang Terbuka Hijau (RTH)", f"{p['green_ratio']}%", delta=f"{p['green_ratio'] - avg_rth:+.2f}% vs rata-rata JKT")
+                km4.metric("Fasilitas Harian (POI)", f"{int(p['poi_count'])} titik", delta=f"{p['poi_count'] - avg_poi:+.1f} vs rata-rata JKT")
+
+                # --- PETA FOKUS ALAMAT + REKOMENDASI PRAKTIS ---
+                col_m, col_rec = st.columns([1.45, 1.0])
+                with col_m:
+                    addr_map = folium.Map(location=[lat_q, lon_q], zoom_start=14, tiles="OpenStreetMap")
+                    folium.GeoJson(
+                        {"type": "FeatureCollection", "features": [matched_feat]},
+                        style_function=lambda x: {
+                            "fillColor": CLUSTER_COLORS.get(p["cluster_label"], "#2563EB"),
+                            "color": "#0F172A",
+                            "weight": 2.2,
+                            "fillOpacity": 0.25,
+                        },
+                        tooltip=f"Zona H3 {p['h3_id']} ({p['kota']}) — {p['cluster_label']}",
+                    ).add_to(addr_map)
+                    folium.Circle(
+                        location=[lat_q, lon_q],
+                        radius=500,
+                        color="#2563EB",
+                        fill=True,
+                        fill_color="#3B82F6",
+                        fill_opacity=0.10,
+                        tooltip="Radius jalan kaki 500 meter dari alamat",
+                    ).add_to(addr_map)
+                    folium.Marker(
+                        location=[lat_q, lon_q],
+                        tooltip=f"Alamat Dicari: {active_query}",
+                        popup=folium.Popup(f"<b>{loc['display_name']}</b><br>Elevasi: {p['elev_mean_m']} m | Prob. Banjir: {p['flood_prob_pct']}%", max_width=260),
+                        icon=folium.Icon(color="red", icon="home"),
+                    ).add_to(addr_map)
+                    if rail_coords:
+                        folium.CircleMarker(
+                            location=[rail_coords[0], rail_coords[1]],
+                            radius=6,
+                            color="#1D4ED8",
+                            fill=True,
+                            fill_color="#3B82F6",
+                            fill_opacity=0.95,
+                            tooltip=f"Stasiun Rel Terdekat: {rail_name} ({rail_dist/1000:.2f} km)",
+                        ).add_to(addr_map)
+                    st_folium(addr_map, width=None, height=400, returned_objects=[])
+
+                with col_rec:
+                    notes = []
+                    if fl_prob >= 60 or p["elev_mean_m"] < 8:
+                        notes.append(
+                            f"<strong>Siaga Musim Hujan:</strong> Elevasi tanah relatif rendah ({p['elev_mean_m']} m dpl) dengan probabilitas banjir ML {fl_prob:.1f}% dan {int(p['flood_reports_count'])} riwayat laporan banjir di zona ini. Pantau tinggi muka air & siapkan rute alternatif saat hujan deras."
+                        )
+                    else:
+                        notes.append(
+                            f"<strong>Kondisi Topografi Cukup Aman:</strong> Elevasi rata-rata {p['elev_mean_m']} m dpl dengan probabilitas banjir ML {fl_prob:.1f}%."
+                        )
+                    if tr_dist > 500:
+                        notes.append(
+                            f"<strong>Akses Transportasi Publik Terbatas:</strong> Jarak ke halte terdekat sekitar {tr_dist:.0f} m (di luar radius jalan kaki ideal 500 m), dengan defisit prediksi ML sebesar {p['transit_deficit']:+.1f} halte. Pertimbangkan moda pengumpan (JakLingko/ojol) menuju <b>{rail_name}</b> ({rail_dist/1000:.2f} km)."
+                        )
+                    else:
+                        notes.append(
+                            f"<strong>Akses Transit Memadai:</strong> Halte terdekat berjarak ±{tr_dist:.0f} m ({int(p['transit_count'])} titik transit di zona ini), dan stasiun rel terdekat adalah <b>{rail_name}</b> ({rail_dist/1000:.2f} km)."
+                        )
+                    if p["green_ratio"] < 2.0:
+                        notes.append(
+                            f"<strong>Minim Ruang Hijau/Resapan:</strong> Proporsi RTH hanya {p['green_ratio']}% (sangat rendah). Area ini sangat diuntungkan oleh penambahan lubang biopori, sumur resapan, dan taman mikro."
+                        )
+                    else:
+                        notes.append(
+                            f"<strong>Daya Resapan Relatif Baik:</strong> Proporsi Ruang Terbuka Hijau mencapai {p['green_ratio']}% (di atas rata-rata banyak zona padat Jakarta)."
+                        )
+
+                    li_html = "".join([f"<li>{n}</li>" for n in notes])
+                    st.markdown(
+                        f"""
+                        <div class="insight-card">
+                            <strong>Ringkasan &amp; Rekomendasi untuk Lokasi Ini:</strong>
+                            <ul>{li_html}</ul>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+
+# ==============================================================================
+# TAB 2: PETA INTERAKTIF DKI JAKARTA
+# ==============================================================================
 with tab_map:
+    k1, k2, k3, k4, k5 = st.columns(5)
+    k1.metric("Penduduk Terfilter", f"{int(filtered_df['population'].sum()):,}")
+    k2.metric("Warga >500m dari Halte", f"{int(filtered_df['underserved_pop'].sum()):,}")
+    k3.metric("Rata-rata Elevasi (DEM)", f"{filtered_df['elev_mean_m'].mean():.1f} m" if len(filtered_df) else "-")
+    k4.metric("Laporan Banjir (2023–26)", f"{int(filtered_df['flood_reports_count'].sum()):,}")
+    k5.metric("Halte di Risiko Banjir ≥60%", f"{int(filtered_df[filtered_df['flood_prob_pct'] >= 60]['transit_count'].sum()):,}")
+
     m = folium.Map(location=[-6.2088, 106.8456], zoom_start=11, tiles=basemap)
 
     if map_mode == "Probabilitas Rawan Banjir (ML %)":
@@ -587,6 +895,9 @@ with tab_map:
                 unsafe_allow_html=True,
             )
 
+# ==============================================================================
+# TAB 3: SIMULATOR HALTE BARU (WHAT-IF)
+# ==============================================================================
 with tab_sim:
     st.subheader("Simulator Intervensi Penempatan Halte Baru & Mitigasi Banjir (What-If)")
     st.caption(
@@ -665,6 +976,9 @@ with tab_sim:
     st.markdown("#### Daftar Top 15 Kandidat Penempatan Halte Baru (Populasi + Defisit ML + Risiko Banjir)")
     st.dataframe(df_sim, use_container_width=True, hide_index=True)
 
+# ==============================================================================
+# TAB 4: MODEL ML & BENCHMARK
+# ==============================================================================
 with tab_ml:
     ml_task = st.radio(
         "Pilih Model Supervised Spatial ML",
@@ -764,6 +1078,9 @@ with tab_ml:
         st.subheader("Tabel Benchmark 4 Model Regresi Defisit Transit")
         st.dataframe(df_tb, use_container_width=True, hide_index=True)
 
+# ==============================================================================
+# TAB 5: GRAFIK & TOP 10 PRIORITAS
+# ==============================================================================
 with tab_chart:
     c1, c2 = st.columns(2)
     with c1:
@@ -799,14 +1116,17 @@ with tab_chart:
         mime="text/csv",
     )
 
+# ==============================================================================
+# TAB 6: METODOLOGI & STACK
+# ==============================================================================
 with tab_method:
     st.markdown(
         f"""
         <div class="stack-grid">
             <div class="stack-card">
-                <div class="stack-cat">Spatial Indexing</div>
-                <div class="stack-name">Uber H3 (Resolusi {stats['h3_resolution']})</div>
-                <div class="stack-desc">{stats['total_hexagons']} sel heksagon seragam (~0,74 km²/sel) mencakup 5 Kota Administrasi DKI Jakarta daratan.</div>
+                <div class="stack-cat">Geocoding &amp; Lookup</div>
+                <div class="stack-name">OpenStreetMap Nominatim + H3</div>
+                <div class="stack-desc">Mengubah alamat Jakarta menjadi koordinat lat/lon lalu mencocokkannya ke sel H3 Res 8 &amp; stasiun rel terdekat.</div>
             </div>
             <div class="stack-card">
                 <div class="stack-cat">Populasi Grid</div>

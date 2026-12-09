@@ -1,0 +1,35 @@
+{
+  "cv_strategy": "5-Fold Spatial Block GroupKFold",
+  "target": "is_flood_prone (PetaBencana >= 1 laporan)",
+  "best_model": "Logistic Regression",
+  "models": [
+    {
+      "model": "Logistic Regression",
+      "roc_auc": 0.6521,
+      "pr_auc": 0.6584,
+      "f1": 0.6478,
+      "accuracy": 0.616
+    },
+    {
+      "model": "Random Forest",
+      "roc_auc": 0.6516,
+      "pr_auc": 0.6517,
+      "f1": 0.6501,
+      "accuracy": 0.6149
+    },
+    {
+      "model": "HistGradientBoosting",
+      "roc_auc": 0.6292,
+      "pr_auc": 0.6447,
+      "f1": 0.6203,
+      "accuracy": 0.5943
+    },
+    {
+      "model": "Gradient Boosting",
+      "roc_auc": 0.6228,
+      "pr_auc": 0.6274,
+      "f1": 0.6102,
+      "accuracy": 0.6
+    }
+  ]
+}

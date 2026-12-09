@@ -18,5 +18,12 @@
   "underserved_pct": 25.3,
   "best_ml_model": "Random Forest",
   "best_ml_r2": 0.2286,
-  "best_ml_mae": 3.945
+  "best_ml_mae": 3.945,
+  "total_flood_reports": 5178,
+  "flood_prone_cells": 451,
+  "best_flood_model": "Logistic Regression",
+  "best_flood_roc_auc": 0.6521,
+  "high_flood_cells_60pct": 321,
+  "transit_stops_flood_risk": 2111,
+  "population_flood_risk": 4626315
 }

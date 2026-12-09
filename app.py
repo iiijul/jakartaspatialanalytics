@@ -9,7 +9,7 @@ import streamlit as st
 from streamlit_folium import st_folium
 
 st.set_page_config(
-    page_title="Jakarta Spatial Analytics — Mobilitas, Populasi & GeoAI",
+    page_title="Jakarta Spatial Analytics — Mobilitas, Populasi & Risiko Banjir",
     page_icon=":material/map:",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -84,7 +84,6 @@ def inject_css(t: dict):
             --secondary-background-color: {t['surface']};
             --text-color: {t['text']};
         }}
-
         html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stSidebar"],
         button, input, select, textarea {{
             font-family: {FONT_STACK} !important;
@@ -123,9 +122,7 @@ def inject_css(t: dict):
         [data-testid="stCaptionContainer"] p, .stCaption {{
             color: {t['muted']} !important;
         }}
-        a {{
-            color: {t['accent']} !important;
-        }}
+        a {{ color: {t['accent']} !important; }}
 
         .hero-wrap {{
             display: flex;
@@ -178,7 +175,7 @@ def inject_css(t: dict):
         [data-testid="stMetricValue"], [data-testid="stMetricValue"] > div {{
             color: {t['text']} !important;
             font-weight: 700 !important;
-            font-size: 1.48rem !important;
+            font-size: 1.45rem !important;
         }}
 
         .stTabs [data-baseweb="tab-list"] {{
@@ -224,9 +221,7 @@ def inject_css(t: dict):
             background-color: {t['accent_bg']} !important;
             border: 1px solid {t['accent']} !important;
         }}
-        [data-baseweb="tag"] span {{
-            color: {t['text']} !important;
-        }}
+        [data-baseweb="tag"] span {{ color: {t['text']} !important; }}
         .stButton > button, .stDownloadButton > button, .stLinkButton > a {{
             background-color: {t['surface']} !important;
             color: {t['text']} !important;
@@ -256,7 +251,7 @@ def inject_css(t: dict):
         .status-card {{
             border-radius: 14px;
             padding: 16px 20px;
-            min-height: 106px;
+            min-height: 104px;
             display: flex;
             flex-direction: column;
             justify-content: center;
@@ -266,9 +261,9 @@ def inject_css(t: dict):
         .status-card.warn {{ background-color: {t['warn_bg']}; border: 1px solid {t['warn']}; }}
         .status-card.high {{ background-color: {t['high_bg']}; border: 1px solid {t['high']}; }}
         .status-label {{ font-size: 0.84rem; font-weight: 600; color: {t['muted']} !important; margin-bottom: 4px; }}
-        .status-value-low {{ font-size: 1.45rem; font-weight: 800; color: {t['low']} !important; }}
-        .status-value-warn {{ font-size: 1.45rem; font-weight: 800; color: {t['warn']} !important; }}
-        .status-value-high {{ font-size: 1.45rem; font-weight: 800; color: {t['high']} !important; }}
+        .status-value-low {{ font-size: 1.4rem; font-weight: 800; color: {t['low']} !important; }}
+        .status-value-warn {{ font-size: 1.4rem; font-weight: 800; color: {t['warn']} !important; }}
+        .status-value-high {{ font-size: 1.4rem; font-weight: 800; color: {t['high']} !important; }}
         .status-hint {{ font-size: 0.78rem; color: {t['muted']} !important; margin-top: 4px; }}
 
         .stack-grid {{
@@ -291,17 +286,8 @@ def inject_css(t: dict):
             color: {t['accent']} !important;
             margin-bottom: 4px;
         }}
-        .stack-name {{
-            font-size: 0.98rem;
-            font-weight: 700;
-            color: {t['text']} !important;
-            margin-bottom: 3px;
-        }}
-        .stack-desc {{
-            font-size: 0.82rem;
-            color: {t['muted']} !important;
-            line-height: 1.45;
-        }}
+        .stack-name {{ font-size: 0.98rem; font-weight: 700; color: {t['text']} !important; margin-bottom: 3px; }}
+        .stack-desc {{ font-size: 0.82rem; color: {t['muted']} !important; line-height: 1.45; }}
         .legend-pill {{
             display: inline-flex;
             align-items: center;
@@ -315,19 +301,14 @@ def inject_css(t: dict):
             color: {t['text']};
             width: 100%;
         }}
-        .legend-dot {{
-            width: 12px;
-            height: 12px;
-            border-radius: 3px;
-            flex-shrink: 0;
-        }}
+        .legend-dot {{ width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }}
         </style>
         """,
         unsafe_allow_html=True,
     )
 
 
-def style_plotly(fig, t: dict, height: int = 410):
+def style_plotly(fig, t: dict, height: int = 400):
     fig.update_layout(
         template=t["plotly_template"],
         font=dict(family=FONT_STACK, color=t["text"]),
@@ -350,18 +331,25 @@ def load_data():
     with open(DATA_DIR / "spatial_stats.json", "r", encoding="utf-8") as f:
         stats = json.load(f)
     with open(DATA_DIR / "model_benchmark.json", "r", encoding="utf-8") as f:
-        benchmark = json.load(f)
+        transit_bench = json.load(f)
+    with open(DATA_DIR / "flood_benchmark.json", "r", encoding="utf-8") as f:
+        flood_bench = json.load(f)
     df_h3 = pd.DataFrame([feat["properties"] for feat in h3_geojson["features"]])
     df_top10 = pd.read_csv(DATA_DIR / "top10_priority.csv")
     df_cluster = pd.read_csv(DATA_DIR / "cluster_summary.csv")
     df_fi = pd.read_csv(DATA_DIR / "feature_importance.csv")
+    df_flood_fi = pd.read_csv(DATA_DIR / "flood_feature_importance.csv")
     df_sim = pd.read_csv(DATA_DIR / "top15_deficit_simulator.csv")
-    return h3_geojson, rail_geojson, stats, benchmark, df_h3, df_top10, df_cluster, df_fi, df_sim
+    df_hotspots = pd.read_csv(DATA_DIR / "flood_hotspots.csv")
+    return (
+        h3_geojson, rail_geojson, stats, transit_bench, flood_bench,
+        df_h3, df_top10, df_cluster, df_fi, df_flood_fi, df_sim, df_hotspots
+    )
 
 
 (
-    h3_geojson, rail_geojson, stats, benchmark,
-    df_h3, df_top10, df_cluster, df_fi, df_sim
+    h3_geojson, rail_geojson, stats, transit_bench, flood_bench,
+    df_h3, df_top10, df_cluster, df_fi, df_flood_fi, df_sim, df_hotspots
 ) = load_data()
 
 # --- SIDEBAR ---
@@ -387,6 +375,8 @@ with st.sidebar:
     map_mode = st.radio(
         "Mode Pewarnaan H3",
         [
+            "Probabilitas Rawan Banjir (ML %)",
+            "Elevasi Tanah DEM 30m (m dpl)",
             "Klaster GeoAI",
             "Defisit Transit (Prediksi ML)",
             "Kepadatan Populasi (Kontur H3)",
@@ -398,8 +388,9 @@ with st.sidebar:
         ["OpenStreetMap", "CartoDB positron", "CartoDB dark_matter"],
         index=0,
     )
+    show_flood_pts = st.checkbox("Tampilkan Hotspot Riwayat Banjir (≥3 laporan)", value=True)
     show_rail = st.checkbox("Tampilkan Stasiun Rel (KRL/MRT/LRT)", value=True)
-    show_top10 = st.checkbox("Tampilkan Pin Top 10 Zona Prioritas", value=True)
+    show_top10 = st.checkbox("Tampilkan Pin Top 10 Zona Prioritas", value=False)
 
     st.divider()
     st.link_button("Buka Repository GitHub", REPO_URL, use_container_width=True)
@@ -417,7 +408,7 @@ st.markdown(
         </div>
         <div>
             <h1 class="hero-title">Jakarta Spatial Analytics &amp; GeoAI</h1>
-            <p class="hero-sub">Pemetaan Transit Desert, Populasi Kontur H3 (2023), Prediksi Defisit Halte (Spatial ML), &amp; Simulator Intervensi DKI Jakarta</p>
+            <p class="hero-sub">Mobilitas (OSM), Populasi (Kontur H3), Topografi (Copernicus DEM 30m), &amp; Risiko Banjir (PetaBencana.id) — 5-Fold Spatial ML</p>
         </div>
     </div>
     """,
@@ -440,19 +431,19 @@ filtered_geojson = {
 # --- KPI ROW ---
 k1, k2, k3, k4, k5 = st.columns(5)
 k1.metric("Penduduk Terfilter", f"{int(filtered_df['population'].sum()):,}")
-k2.metric(
-    "Warga >500m dari Halte",
-    f"{int(filtered_df['underserved_pop'].sum()):,}",
-)
+k2.metric("Warga >500m dari Halte", f"{int(filtered_df['underserved_pop'].sum()):,}")
 k3.metric(
-    "Rata-rata Jarak Transit",
-    f"{filtered_df['dist_to_transit_m'].mean():.0f} m" if len(filtered_df) else "-",
+    "Rata-rata Elevasi (DEM)",
+    f"{filtered_df['elev_mean_m'].mean():.1f} m" if len(filtered_df) else "-",
 )
 k4.metric(
-    "Rata-rata Proporsi RTH",
-    f"{filtered_df['green_ratio'].mean():.2f}%" if len(filtered_df) else "-",
+    "Laporan Banjir (2023–26)",
+    f"{int(filtered_df['flood_reports_count'].sum()):,}",
 )
-k5.metric("Best ML Model (Spatial CV)", f"{stats.get('best_ml_model', 'Random Forest')}")
+k5.metric(
+    "Halte di Risiko Banjir ≥60%",
+    f"{int(filtered_df[filtered_df['flood_prob_pct'] >= 60]['transit_count'].sum()):,}",
+)
 
 # --- TABS ---
 tab_map, tab_sim, tab_ml, tab_chart, tab_method = st.tabs([
@@ -466,7 +457,27 @@ tab_map, tab_sim, tab_ml, tab_chart, tab_method = st.tabs([
 with tab_map:
     m = folium.Map(location=[-6.2088, 106.8456], zoom_start=11, tiles=basemap)
 
-    if map_mode == "Klaster GeoAI":
+    if map_mode == "Probabilitas Rawan Banjir (ML %)":
+        fl_cmap = cm.LinearColormap(colors=["#059669", "#FDE047", "#F97316", "#DC2626"], vmin=15, vmax=85)
+        fl_cmap.caption = "Probabilitas Rawan Banjir ML (%, Spatial CV)"
+        fl_cmap.add_to(m)
+        style_fn = lambda feat: {
+            "fillColor": fl_cmap(max(15, min(85, feat["properties"]["flood_prob_pct"]))),
+            "color": "#1E293B",
+            "weight": 0.35,
+            "fillOpacity": 0.62,
+        }
+    elif map_mode == "Elevasi Tanah DEM 30m (m dpl)":
+        el_cmap = cm.LinearColormap(colors=["#1D4ED8", "#38BDF8", "#FDE68A", "#15803D"], vmin=0, vmax=50)
+        el_cmap.caption = "Elevasi Rata-rata Copernicus DEM 30m (Biru = Dataran Rendah 0–5m)"
+        el_cmap.add_to(m)
+        style_fn = lambda feat: {
+            "fillColor": el_cmap(max(0, min(50, feat["properties"]["elev_mean_m"]))),
+            "color": "#1E293B",
+            "weight": 0.35,
+            "fillOpacity": 0.62,
+        }
+    elif map_mode == "Klaster GeoAI":
         style_fn = lambda feat: {
             "fillColor": CLUSTER_COLORS.get(feat["properties"]["cluster_label"], "#64748B"),
             "color": "#1E293B",
@@ -475,7 +486,7 @@ with tab_map:
         }
     elif map_mode == "Defisit Transit (Prediksi ML)":
         def_cmap = cm.LinearColormap(colors=["#059669", "#F8FAFC", "#FBBF24", "#DC2626"], vmin=-6, vmax=10)
-        def_cmap.caption = "Defisit Transit = Prediksi Ideal ML - Fakta Lapangan (Merah = Sangat Kurang Halte)"
+        def_cmap.caption = "Defisit Transit = Prediksi Ideal ML - Fakta Lapangan (Merah = Kurang Halte)"
         def_cmap.add_to(m)
         style_fn = lambda feat: {
             "fillColor": def_cmap(max(-6, min(10, feat["properties"]["transit_deficit"]))),
@@ -511,18 +522,31 @@ with tab_map:
             style_function=style_fn,
             tooltip=folium.GeoJsonTooltip(
                 fields=[
-                    "kota", "cluster_label", "population", "transit_count",
-                    "predicted_ideal_transit", "transit_deficit",
-                    "dist_to_transit_m", "green_ratio", "vulnerability_index",
+                    "kota", "cluster_label", "population", "elev_mean_m",
+                    "flood_reports_count", "flood_prob_pct",
+                    "transit_count", "transit_deficit", "green_ratio",
                 ],
                 aliases=[
-                    "Kota:", "Klaster:", "Penduduk (jiwa):", "Halte Saat Ini:",
-                    "Prediksi Ideal ML:", "Defisit Halte:",
-                    "Jarak Transit (m):", "RTH (%):", "Skor Kerentanan:",
+                    "Kota:", "Klaster:", "Penduduk (jiwa):", "Elevasi DEM (m):",
+                    "Laporan Banjir:", "Prob. Banjir ML (%):",
+                    "Halte Saat Ini:", "Defisit Halte ML:", "RTH (%):",
                 ],
                 localize=True,
             ),
         ).add_to(m)
+
+    if show_flood_pts:
+        for _, r in df_hotspots[df_hotspots["kota"].isin(selected_kota)].iterrows():
+            rad = min(11, 3 + int(r["flood_reports_count"]) ** 0.45)
+            folium.CircleMarker(
+                location=[r["lat"], r["lon"]],
+                radius=rad,
+                color="#7C3AED",
+                fill=True,
+                fill_color="#A855F7",
+                fill_opacity=0.72,
+                tooltip=f"Hotspot Banjir ({r['kota']}): {int(r['flood_reports_count'])} laporan | Elevasi {r['elev_mean_m']} m | Prob {r['flood_prob_pct']}%",
+            ).add_to(m)
 
     if show_rail:
         for feat in rail_geojson["features"]:
@@ -543,8 +567,7 @@ with tab_map:
             popup_html = (
                 f"<b>#{int(row['rank'])} Prioritas — {row['kota']}</b><br>"
                 f"Skor Kerentanan: <b>{row['vulnerability_index']}</b> / 100<br>"
-                f"Jarak Transit: {row['dist_to_transit_m']:.0f} m | Rel: {row['dist_to_rail_m']:.0f} m<br>"
-                f"POI: {int(row['poi_count'])} | RTH: {row['green_ratio']:.2f}%<br>"
+                f"Jarak Transit: {row['dist_to_transit_m']:.0f} m | RTH: {row['green_ratio']:.2f}%<br>"
                 f"<i>Rekomendasi: {row['rekomendasi']}</i>"
             )
             folium.Marker(
@@ -565,14 +588,14 @@ with tab_map:
             )
 
 with tab_sim:
-    st.subheader("Simulator Intervensi Penempatan Halte Baru & RTH (What-If)")
+    st.subheader("Simulator Intervensi Penempatan Halte Baru & Mitigasi Banjir (What-If)")
     st.caption(
         "Pilih salah satu dari Top 15 heksagon dengan defisit transit & penduduk terdampak tertinggi, "
         "lalu simulasikan penambahan halte/rute feeder TransJakarta dan Ruang Terbuka Hijau."
     )
 
     sim_labels = [
-        f"#{int(r['sim_rank'])} | {r['kota']} ({r['h3_id']}) — {int(r['population']):,} jiwa | Defisit +{r['transit_deficit']:.1f} halte"
+        f"#{int(r['sim_rank'])} | {r['kota']} ({r['h3_id']}) — {int(r['population']):,} jiwa | Defisit +{r['transit_deficit']:.1f} halte | Prob. Banjir {r['flood_prob_pct']}%"
         for _, r in df_sim.iterrows()
     ]
     sel_idx = st.selectbox("Pilih Zona Kandidat Intervensi", range(len(sim_labels)), format_func=lambda i: sim_labels[i])
@@ -589,11 +612,9 @@ with tab_sim:
         cur_load = pop_cell / (cur_stops + 1)
         new_load = pop_cell / (new_stops + 1)
 
-        # Estimasi warga baru terlayani dalam radius jalan kaki 500m
         coverage_gain = min(1.0, 0.55 + 0.15 * add_stops)
         newly_served = int(row_s["underserved_pop"] * coverage_gain) if row_s["underserved_pop"] > 0 else int(pop_cell * 0.25)
 
-        # Estimasi penurunan skor kerentanan
         transit_relief = min(28.0, add_stops * 7.5)
         green_relief = min(18.0, add_green * 1.4)
         new_vuln = max(12.0, round(float(row_s["vulnerability_index"]) - transit_relief - green_relief, 1))
@@ -607,7 +628,7 @@ with tab_sim:
             <div class="status-card {tier}">
                 <div class="status-label">Status Zona Pasca-Intervensi</div>
                 <div class="status-value-{tier}">{tier_label} ({new_vuln} / 100)</div>
-                <div class="status-hint">Turun {abs(delta_vuln):.1f} poin dari skor awal {row_s['vulnerability_index']}</div>
+                <div class="status-hint">Turun {abs(delta_vuln):.1f} poin | Elevasi {row_s['elev_mean_m']} m dpl | Riwayat Banjir: {int(row_s['flood_reports_count'])} laporan (Prob. {row_s['flood_prob_pct']}%)</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -641,85 +662,132 @@ with tab_sim:
         ).add_to(mini_m)
         st_folium(mini_m, width=None, height=380, returned_objects=[])
 
-    st.markdown("#### Daftar Top 15 Kandidat Penempatan Halte Baru (Populasi + Defisit ML)")
+    st.markdown("#### Daftar Top 15 Kandidat Penempatan Halte Baru (Populasi + Defisit ML + Risiko Banjir)")
     st.dataframe(df_sim, use_container_width=True, hide_index=True)
 
 with tab_ml:
-    st.markdown(
-        f"""
-        <div class="insight-card">
-            <strong>Pendekatan Supervised Spatial ML ({benchmark['cv_strategy']}):</strong>
-            <ul>
-                <li><strong>Target Prediksi:</strong> Jumlah titik transit ideal (<code>transit_count</code>) berbasis populasi Kontur H3, aktivitas POI, jarak rel, dan RTH — <em>tanpa koordinat mentah</em> agar model memprediksi kebutuhan secara adil.</li>
-                <li><strong>Model Terbaik:</strong> <code>{benchmark['best_model']}</code> dengan RMSE paling rendah di 5 blok spasial terpisah. Selisih positif antara prediksi ideal dan fakta lapangan (<code>transit_deficit</code>) menjadi dasar objektif penempatan halte baru.</li>
-            </ul>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    ml_task = st.radio(
+        "Pilih Model Supervised Spatial ML",
+        [
+            "Model 1 — Klasifikasi Probabilitas Rawan Banjir (DEM 30m + PetaBencana)",
+            "Model 2 — Regresi Prediksi Defisit Transit (Populasi Kontur H3 + POI)",
+        ],
+        horizontal=True,
     )
 
-    df_bench = pd.DataFrame(benchmark["models"])
-    c_b1, c_b2 = st.columns(2)
-    with c_b1:
-        fig_b = px.bar(
-            df_bench, x="model", y="rmse", color="model", text="rmse",
-            title="Perbandingan Error Model (Spatial Block CV RMSE — Lebih Kecil Lebih Baik)",
-            labels={"model": "Model ML", "rmse": "Spatial CV RMSE"},
+    if ml_task.startswith("Model 1"):
+        st.markdown(
+            f"""
+            <div class="insight-card">
+                <strong>Klasifikasi Risiko Banjir DKI Jakarta ({flood_bench['cv_strategy']}):</strong>
+                <ul>
+                    <li><strong>Target Nyata:</strong> <code>is_flood_prone</code> dari <strong>{stats.get('total_flood_reports', 0):,}</strong> laporan banjir PetaBencana.id (2023–2026) — 451/875 heksagon (51,5%) pernah banjir.</li>
+                    <li><strong>Model Terbaik:</strong> <code>{flood_bench['best_model']}</code> (ROC-AUC <code>{stats.get('best_flood_roc_auc', 0):.4f}</code>) menggunakan elevasi &amp; lereng Copernicus DEM 30m, jarak sungai, RTH, dan kepadatan urban.</li>
+                </ul>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
-        fig_b.update_layout(showlegend=False)
-        st.plotly_chart(style_plotly(fig_b, theme, height=370), use_container_width=True)
-    with c_b2:
-        fig_fi = px.bar(
-            df_fi.sort_values("importance"), x="importance", y="feature", orientation="h",
-            title=f"Permutation Feature Importance ({benchmark['best_model']})",
-            labels={"importance": "Penurunan R² saat Fitur Diacak", "feature": "Fitur Spasial"},
-            color_discrete_sequence=[theme["accent"]],
+        f1, f2, f3 = st.columns(3)
+        f1.metric("Zona Risiko Banjir ≥60%", f"{stats.get('high_flood_cells_60pct', 0)} heksagon")
+        f2.metric("Titik Transit Berisiko", f"{stats.get('transit_stops_flood_risk', 0):,} halte/stasiun")
+        f3.metric("Penduduk Berisiko Tinggi", f"{stats.get('population_flood_risk', 0):,} jiwa")
+
+        df_fb = pd.DataFrame(flood_bench["models"])
+        cb1, cb2 = st.columns(2)
+        with cb1:
+            fig_fb = px.bar(
+                df_fb, x="model", y="roc_auc", color="model", text="roc_auc",
+                title="Perbandingan ROC-AUC Model Banjir (Spatial Block CV)",
+                labels={"model": "Model Klasifikasi", "roc_auc": "Spatial CV ROC-AUC"},
+            )
+            fig_fb.update_layout(showlegend=False, yaxis_range=[0.5, 0.75])
+            st.plotly_chart(style_plotly(fig_fb, theme, height=360), use_container_width=True)
+        with cb2:
+            fig_ffi = px.bar(
+                df_flood_fi.sort_values("importance"), x="importance", y="feature", orientation="h",
+                title=f"Permutation Feature Importance ({flood_bench['best_model']})",
+                labels={"importance": "Penurunan ROC-AUC saat Fitur Diacak", "feature": "Fitur Fisik & Urban"},
+                color_discrete_sequence=["#7C3AED"],
+            )
+            st.plotly_chart(style_plotly(fig_ffi, theme, height=360), use_container_width=True)
+
+        st.subheader("Tabel Benchmark 4 Model Klasifikasi Risiko Banjir")
+        st.dataframe(df_fb, use_container_width=True, hide_index=True)
+
+    else:
+        st.markdown(
+            f"""
+            <div class="insight-card">
+                <strong>Regresi Prediksi Defisit Transit ({transit_bench['cv_strategy']}):</strong>
+                <ul>
+                    <li><strong>Target Prediksi:</strong> Jumlah titik transit ideal (<code>transit_count</code>) berbasis populasi Kontur H3 &amp; aktivitas POI — tanpa koordinat mentah.</li>
+                    <li><strong>Model Terbaik:</strong> <code>{transit_bench['best_model']}</code>; residual positif (<code>transit_deficit</code>) menjadi dasar objektif penempatan halte baru.</li>
+                </ul>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
-        st.plotly_chart(style_plotly(fig_fi, theme, height=370), use_container_width=True)
+        df_tb = pd.DataFrame(transit_bench["models"])
+        c_b1, c_b2 = st.columns(2)
+        with c_b1:
+            fig_b = px.bar(
+                df_tb, x="model", y="rmse", color="model", text="rmse",
+                title="Perbandingan Error Model Transit (Spatial CV RMSE)",
+                labels={"model": "Model Regresi", "rmse": "Spatial CV RMSE"},
+            )
+            fig_b.update_layout(showlegend=False)
+            st.plotly_chart(style_plotly(fig_b, theme, height=360), use_container_width=True)
+        with c_b2:
+            fig_fi = px.bar(
+                df_fi.sort_values("importance"), x="importance", y="feature", orientation="h",
+                title=f"Permutation Feature Importance ({transit_bench['best_model']})",
+                labels={"importance": "Penurunan R² saat Fitur Diacak", "feature": "Fitur Spasial"},
+                color_discrete_sequence=[theme["accent"]],
+            )
+            st.plotly_chart(style_plotly(fig_fi, theme, height=360), use_container_width=True)
 
-    fig_sc = px.scatter(
-        filtered_df,
-        x="predicted_ideal_transit",
-        y="transit_count",
-        color="kota",
-        size="population",
-        hover_data=["h3_id", "population", "transit_deficit", "dist_to_transit_m"],
-        title="Prediksi Halte Ideal (ML) vs Fakta Lapangan (Titik di Bawah Garis Diagonal = Kekurangan Halte)",
-        labels={"predicted_ideal_transit": "Prediksi Halte Ideal (ML)", "transit_count": "Jumlah Halte Aktual"},
-    )
-    max_v = float(max(filtered_df["predicted_ideal_transit"].max(), filtered_df["transit_count"].max())) if len(filtered_df) else 20.0
-    fig_sc.add_trace(go.Scatter(x=[0, max_v], y=[0, max_v], mode="lines", name="Ideal = Aktual", line=dict(dash="dash", color=theme["muted"])))
-    st.plotly_chart(style_plotly(fig_sc, theme, height=430), use_container_width=True)
+        fig_sc = px.scatter(
+            filtered_df,
+            x="predicted_ideal_transit",
+            y="transit_count",
+            color="kota",
+            size="population",
+            hover_data=["h3_id", "population", "transit_deficit", "dist_to_transit_m"],
+            title="Prediksi Halte Ideal (ML) vs Fakta Lapangan (Di Bawah Garis = Kekurangan Halte)",
+            labels={"predicted_ideal_transit": "Prediksi Halte Ideal (ML)", "transit_count": "Jumlah Halte Aktual"},
+        )
+        max_v = float(max(filtered_df["predicted_ideal_transit"].max(), filtered_df["transit_count"].max())) if len(filtered_df) else 20.0
+        fig_sc.add_trace(go.Scatter(x=[0, max_v], y=[0, max_v], mode="lines", name="Ideal = Aktual", line=dict(dash="dash", color=theme["muted"])))
+        st.plotly_chart(style_plotly(fig_sc, theme, height=420), use_container_width=True)
 
-    st.subheader("Tabel Benchmark 4 Model Supervised ML")
-    st.dataframe(df_bench, use_container_width=True, hide_index=True)
+        st.subheader("Tabel Benchmark 4 Model Regresi Defisit Transit")
+        st.dataframe(df_tb, use_container_width=True, hide_index=True)
 
 with tab_chart:
     c1, c2 = st.columns(2)
     with c1:
         kota_pop = filtered_df.groupby("kota").agg(
-            Terlayani=("population", lambda s: int(s.sum())),
+            Total=("population", "sum"),
             Jauh_Transit=("underserved_pop", "sum"),
         ).reset_index()
-        kota_pop["Terlayani_500m"] = kota_pop["Terlayani"] - kota_pop["Jauh_Transit"]
+        kota_pop["Terlayani_500m"] = kota_pop["Total"] - kota_pop["Jauh_Transit"]
         kota_melt = kota_pop.melt(id_vars="kota", value_vars=["Terlayani_500m", "Jauh_Transit"], var_name="Status", value_name="Penduduk")
         kota_melt["Status"] = kota_melt["Status"].replace({"Terlayani_500m": "Dalam Radius 500m Halte", "Jauh_Transit": "Di Luar 500m (Underserved)"})
         fig1 = px.bar(
             kota_melt, x="kota", y="Penduduk", color="Status",
             color_discrete_map={"Dalam Radius 500m Halte": "#2563EB", "Di Luar 500m (Underserved)": "#DC2626"},
-            title="Penduduk Terlayani vs Di Luar Jangkauan 500m Halte per Kota",
+            title="Penduduk Terlayani vs Di Luar Jangkauan 500m Halte",
             barmode="stack",
         )
         st.plotly_chart(style_plotly(fig1, theme), use_container_width=True)
     with c2:
-        kc = filtered_df.groupby(["kota", "cluster_label"]).size().reset_index(name="jumlah_sel")
-        fig2 = px.bar(
-            kc, x="kota", y="jumlah_sel", color="cluster_label",
-            color_discrete_map=CLUSTER_COLORS,
-            title="Komposisi Klaster GeoAI per Kota Administrasi",
-            labels={"kota": "Kota Administrasi", "jumlah_sel": "Jumlah Heksagon", "cluster_label": "Klaster"},
-            barmode="stack",
+        fig2 = px.box(
+            filtered_df, x="kota", y="elev_mean_m", color="kota",
+            title="Profil Elevasi Tanah (Copernicus DEM 30m) per Kota",
+            labels={"kota": "Kota Administrasi", "elev_mean_m": "Elevasi Rata-rata (m dpl)"},
         )
+        fig2.update_layout(showlegend=False)
         st.plotly_chart(style_plotly(fig2, theme), use_container_width=True)
 
     st.subheader("Top 10 Zona Prioritas Intervensi Mobilitas & Ketahanan Hujan")
@@ -743,17 +811,17 @@ with tab_method:
             <div class="stack-card">
                 <div class="stack-cat">Populasi Grid</div>
                 <div class="stack-name">Kontur Population H3 (2023)</div>
-                <div class="stack-desc">{stats.get('total_population', 0):,} jiwa terpetakan langsung 1-ke-1 ke H3 Res 8; {stats.get('underserved_pct', 0)}% berada &gt;500m dari halte.</div>
+                <div class="stack-desc">{stats.get('total_population', 0):,} jiwa terpetakan langsung ke H3 Res 8; {stats.get('underserved_pct', 0)}% berada &gt;500m dari halte.</div>
             </div>
             <div class="stack-card">
-                <div class="stack-cat">Supervised Spatial ML</div>
-                <div class="stack-name">{benchmark['best_model']} (5-Fold Spatial CV)</div>
-                <div class="stack-desc">Memprediksi kebutuhan halte ideal dari populasi &amp; POI untuk menemukan defisit transit secara objektif tanpa bias lokasi.</div>
+                <div class="stack-cat">Topografi &amp; Riwayat Banjir</div>
+                <div class="stack-name">Copernicus DEM 30m + PetaBencana.id</div>
+                <div class="stack-desc">Elevasi &amp; lereng 30m digabung dengan {stats.get('total_flood_reports', 0):,} titik laporan banjir riil Jakarta (2023–2026).</div>
             </div>
             <div class="stack-card">
-                <div class="stack-cat">Statistik &amp; Clustering</div>
-                <div class="stack-name">Moran's I &amp; K-Means (k={stats['kmeans_k']})</div>
-                <div class="stack-desc">Moran's I jarak transit = {stats['moran_transit_I']} (p={stats['moran_transit_p']}), membuktikan ketimpangan akses terklaster signifikan.</div>
+                <div class="stack-cat">Dual Spatial ML</div>
+                <div class="stack-name">{flood_bench['best_model']} &amp; {transit_bench['best_model']}</div>
+                <div class="stack-desc">5-Fold Spatial Block CV untuk prediksi probabilitas banjir (ROC-AUC {stats.get('best_flood_roc_auc', 0):.3f}) &amp; defisit halte.</div>
             </div>
         </div>
         """,

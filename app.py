@@ -1,4 +1,3 @@
-import base64
 import html
 import json
 import math
@@ -21,7 +20,7 @@ st.set_page_config(
 )
 
 DATA_DIR = Path(__file__).parent / "data"
-PDF_PATH = Path(__file__).parent / "Panduan_Cerita_Jakarta_Spatial_Analytics.pdf"
+PDF_PATH = Path(__file__).parent / "Dokumentasi_Proyek_Jakarta_Spatial_Analytics.pdf"
 REPO_URL = "https://github.com/iiijul/jakartaspatialanalytics"
 FONT_STACK = "'Plus Jakarta Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif"
 
@@ -501,9 +500,9 @@ with st.sidebar:
     if PDF_PATH.exists():
         pdf_bytes_sb = PDF_PATH.read_bytes()
         st.download_button(
-            "Unduh Cerita Proyek (PDF)",
+            "Unduh Dokumentasi Proyek (PDF)",
             data=pdf_bytes_sb,
-            file_name="Panduan_Cerita_Jakarta_Spatial_Analytics.pdf",
+            file_name="Dokumentasi_Proyek_Jakarta_Spatial_Analytics.pdf",
             mime="application/pdf",
             use_container_width=True,
         )
@@ -1183,19 +1182,12 @@ with tab_method:
     )
 
     if PDF_PATH.exists():
-        st.subheader("Dokumen Cerita Proyek (PDF)")
-        st.caption("Versi ringkas bergaya cerita — membahas latar belakang, tujuan, sumber data, metodologi, hingga temuan utama proyek tanpa bahasa teknis yang berlebihan.")
-        pdf_bytes = PDF_PATH.read_bytes()
+        st.subheader("Dokumentasi Proyek (PDF)")
+        st.caption("Ringkasan latar belakang, tujuan, sumber data, alur metodologi, serta temuan utama proyek dalam format PDF siap unduh.")
         st.download_button(
-            "Unduh Panduan Cerita Proyek (PDF)",
-            data=pdf_bytes,
-            file_name="Panduan_Cerita_Jakarta_Spatial_Analytics.pdf",
+            "Unduh Dokumentasi Proyek (PDF)",
+            data=PDF_PATH.read_bytes(),
+            file_name="Dokumentasi_Proyek_Jakarta_Spatial_Analytics.pdf",
             mime="application/pdf",
             key="dl_pdf_method",
         )
-        with st.expander("Preview PDF Langsung di Sini", expanded=False):
-            b64_pdf = base64.b64encode(pdf_bytes).decode("utf-8")
-            st.markdown(
-                f'<iframe src="data:application/pdf;base64,{b64_pdf}" width="100%" height="680" type="application/pdf" style="border:1px solid #CBD5E1;border-radius:10px;"></iframe>',
-                unsafe_allow_html=True,
-            )

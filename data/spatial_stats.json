@@ -12,5 +12,11 @@
     "4": 0.1712,
     "5": 0.1774,
     "6": 0.1776
-  }
+  },
+  "total_population": 10495118,
+  "underserved_population_500m": 2658622,
+  "underserved_pct": 25.3,
+  "best_ml_model": "Random Forest",
+  "best_ml_r2": 0.2286,
+  "best_ml_mae": 3.945
 }

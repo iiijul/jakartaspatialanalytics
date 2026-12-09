@@ -1,0 +1,31 @@
+{
+  "cv_strategy": "5-Fold Spatial Block GroupKFold",
+  "target": "transit_count",
+  "best_model": "Random Forest",
+  "models": [
+    {
+      "model": "Random Forest",
+      "r2": 0.2286,
+      "mae": 3.945,
+      "rmse": 5.007
+    },
+    {
+      "model": "HistGradientBoosting",
+      "r2": 0.2174,
+      "mae": 3.95,
+      "rmse": 5.043
+    },
+    {
+      "model": "Gradient Boosting",
+      "r2": 0.2032,
+      "mae": 3.999,
+      "rmse": 5.089
+    },
+    {
+      "model": "Ridge Regression",
+      "r2": 0.117,
+      "mae": 4.258,
+      "rmse": 5.357
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import base64
 import html
 import json
 import math
@@ -20,6 +21,7 @@ st.set_page_config(
 )
 
 DATA_DIR = Path(__file__).parent / "data"
+PDF_PATH = Path(__file__).parent / "Panduan_Cerita_Jakarta_Spatial_Analytics.pdf"
 REPO_URL = "https://github.com/iiijul/jakartaspatialanalytics"
 FONT_STACK = "'Plus Jakarta Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif"
 
@@ -496,6 +498,15 @@ with st.sidebar:
     show_top10 = st.checkbox("Tampilkan Pin Top 10 Zona Prioritas", value=False)
 
     st.divider()
+    if PDF_PATH.exists():
+        pdf_bytes_sb = PDF_PATH.read_bytes()
+        st.download_button(
+            "Unduh Cerita Proyek (PDF)",
+            data=pdf_bytes_sb,
+            file_name="Panduan_Cerita_Jakarta_Spatial_Analytics.pdf",
+            mime="application/pdf",
+            use_container_width=True,
+        )
     st.link_button("Buka Repository GitHub", REPO_URL, use_container_width=True)
 
 # --- HERO HEADER ---
@@ -1170,3 +1181,21 @@ with tab_method:
         """,
         unsafe_allow_html=True,
     )
+
+    if PDF_PATH.exists():
+        st.subheader("Dokumen Cerita Proyek (PDF)")
+        st.caption("Versi ringkas bergaya cerita — membahas latar belakang, tujuan, sumber data, metodologi, hingga temuan utama proyek tanpa bahasa teknis yang berlebihan.")
+        pdf_bytes = PDF_PATH.read_bytes()
+        st.download_button(
+            "Unduh Panduan Cerita Proyek (PDF)",
+            data=pdf_bytes,
+            file_name="Panduan_Cerita_Jakarta_Spatial_Analytics.pdf",
+            mime="application/pdf",
+            key="dl_pdf_method",
+        )
+        with st.expander("Preview PDF Langsung di Sini", expanded=False):
+            b64_pdf = base64.b64encode(pdf_bytes).decode("utf-8")
+            st.markdown(
+                f'<iframe src="data:application/pdf;base64,{b64_pdf}" width="100%" height="680" type="application/pdf" style="border:1px solid #CBD5E1;border-radius:10px;"></iframe>',
+                unsafe_allow_html=True,
+            )

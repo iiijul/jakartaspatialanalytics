@@ -1346,6 +1346,7 @@
     initTheme();
     initTabs();
     $('#back-link').href = CFG.backUrl;
+    if ($('#jabo-link') && CFG.jaboUrl) $('#jabo-link').href = CFG.jaboUrl;
 
     const v = encodeURIComponent(CFG.version || '1.0.0');
     try {

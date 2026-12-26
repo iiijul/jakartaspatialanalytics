@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Jakarta Spatial Analytics & GeoAI
  * Description: Interactive Swiss-editorial spatial analytics dashboard for DKI Jakarta (875 H3 Res 8 hexagons, flood risk, DEM 30m, transit deficit & What-If simulator) via [jakarta_spatial_analytics] shortcode.
- * Version: 2.0.1
+ * Version: 2.0.2
  * Author: Julianda Rosyadi
  */
 
@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'IIIJUL_JSA_VER', '2.0.1' );
+define( 'IIIJUL_JSA_VER', '2.0.2' );
 
 /**
  * Lightweight Nominatim geocoding proxy with 24h transient cache and proper User-Agent.
@@ -132,6 +132,7 @@ function iiijul_jsa_fullpage_render() {
 		'pdfUrl'     => $assets_url . 'Dokumentasi_Proyek_Jakarta_Spatial_Analytics.pdf',
 		'geocodeUrl' => rest_url( 'iiijul-spatial/v1/geocode' ),
 		'backUrl'    => home_url( '/portfolio/' ),
+		'jaboUrl'    => home_url( '/jabodetabek-spatial-analytics/' ),
 		'version'    => IIIJUL_JSA_VER,
 	);
 
@@ -139,8 +140,8 @@ function iiijul_jsa_fullpage_render() {
 	$page_url = get_permalink( $post );
 	$html     = str_replace(
 		array(
-			'href="styles.css?v=2.0.1"',
-			'src="app.js?v=2.0.1"',
+			'href="styles.css?v=2.0.2"',
+			'src="app.js?v=2.0.2"',
 			'https://iiijul.id/jakarta-spatial-analytics/',
 		),
 		array(
